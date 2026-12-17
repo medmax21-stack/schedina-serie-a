@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 
 const ROLE_POINTS = { P: 6, D: 4, C: 3, A: 2 };
+const ROLE_ORDER = { P: 1, D: 2, C: 3, A: 4 };
 
 function matchTeam(apiTeam, csvTeam) {
   const a = apiTeam.toLowerCase().replace(/^ac |^as |^fc |^us |^ssc |^ss |^uc | fc$| calcio$/g, '').trim();
@@ -9,10 +10,18 @@ function matchTeam(apiTeam, csvTeam) {
   return a.includes(c) || c.includes(a.slice(0, 4));
 }
 
+function sortByRole(list) {
+  return [...list].sort((a, b) => {
+    const diff = (ROLE_ORDER[a.role] || 9) - (ROLE_ORDER[b.role] || 9);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name);
+  });
+}
+
 export default function MatchCard({ m, pred, players, onChangeType, onSave }) {
   const isLocked = m.status === 'FINISHED';
-  const homePlayers = players.filter(p => matchTeam(m.home_team, p.team));
-  const awayPlayers = players.filter(p => matchTeam(m.away_team, p.team));
+  const homePlayers = sortByRole(players.filter(p => matchTeam(m.home_team, p.team)));
+  const awayPlayers = sortByRole(players.filter(p => matchTeam(m.away_team, p.team)));
+  const allSorted = sortByRole(players);
   const parts = (pred.value || '').split('-');
 
   return (
@@ -69,7 +78,7 @@ export default function MatchCard({ m, pred, players, onChangeType, onSave }) {
               ))}
             </optgroup>
           )}
-          {homePlayers.length === 0 && awayPlayers.length === 0 && players.map(p => (
+          {homePlayers.length === 0 && awayPlayers.length === 0 && allSorted.map(p => (
             <option key={p.id} value={p.id}>[{p.role}] {p.name} ({p.team}) (+{ROLE_POINTS[p.role]}pt)</option>
           ))}
         </select>

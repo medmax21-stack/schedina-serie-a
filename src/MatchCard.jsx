@@ -4,7 +4,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 const ROLE_POINTS = { P: 6, D: 4, C: 3, A: 2 };
 
 export default function MatchCard({ m, pred, players, onChangeType, onSave }) {
-  const isLocked = new Date(m.kickoff) <= new Date() || m.status !== 'SCHEDULED';
+  const isLocked = m.status === 'FINISHED';
   const matchPlayers = players.filter(p =>
     m.home_team.toLowerCase().includes(p.team.toLowerCase().slice(0, 4)) ||
     m.away_team.toLowerCase().includes(p.team.toLowerCase().slice(0, 4))

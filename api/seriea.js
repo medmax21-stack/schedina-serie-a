@@ -1,49 +1,45 @@
 export default async function handler(req, res) {
   const { matchday } = req.query;
-  const r = matchday || 16;
-  const headers = { 'x-apisports-key': 'c826427e3d115798de8c90c53f622f52' };
-
-  const u = new URL('https://v3.' + 'football.api-sports.io');
-  u.pathname = '/fixtures';
-  u.search = new URLSearchParams({
-    league: '135',
-    season: '2024',
-    round: `Regular Season - ${r}`
-  }).toString();
+  const r = Number(matchday) || 16;
+  const u = new URL('https://site.api.' + 'espn.com');
+  u.pathname = '/apis/site/v2/sports/soccer/ita.1/scoreboard';
+  u.search = new URLSearchParams({ limit: '100', dates: '20260801-20270630' }).toString();
 
   try {
-    const response = await fetch(u.toString(), { headers });
-    const json = await response.json();
-    const list = json.response || [];
+    const response = await fetch(u.toString());
+    const data = await response.json();
+    const events = data.events || [];
+    const filtered = events.filter(e => Number(e.week?.number) === r);
+    const list = filtered.length > 0 ? filtered : events.slice(0, 10);
 
-    const matches = await Promise.all(list.map(async item => {
-      const isFinished = item.fixture.status.short === 'FT';
-      let scorerNames = [];
-
-      if (isFinished && (item.goals.home > 0 || item.goals.away > 0)) {
-        try {
-          const evUrl = new URL('https://v3.' + 'football.api-sports.io');
-          evUrl.pathname = '/fixtures/events';
-          evUrl.search = new URLSearchParams({ fixture: String(item.fixture.id), type: 'Goal' }).toString();
-          const evRes = await fetch(evUrl.toString(), { headers });
-          const evJson = await evRes.json();
-          scorerNames = (evJson.response || [])
-            .filter(e => e.detail !== 'Missed Penalty' && e.detail !== 'Own Goal')
-            .map(e => ({ name: e.player?.name || '', team: e.team?.name || '' }));
-        } catch {}
-      }
+    const matches = list.map(e => {
+      const comp = e.competitions?.[0] || {};
+      const home = comp.competitors?.find(c => c.homeAway === 'home') || {};
+      const away = comp.competitors?.find(c => c.homeAway === 'away') || {};
+      const state = e.status?.type?.state;
+      const scorerNames = (comp.details || [])
+        .filter(d => d.scoringPlay && !d.ownGoal)
+        .map(d => ({
+          name: d.athletesInvolved?.[0]?.displayName || '',
+          team: d.team?.displayName || ''
+        }));
 
       return {
-        id: item.fixture.id,
-        matchday: Number(r),
-        homeTeam: { name: item.teams.home.name, shortName: item.teams.home.name },
-        awayTeam: { name: item.teams.away.name, shortName: item.teams.away.name },
-        utcDate: item.fixture.date,
-        score: { fullTime: { home: item.goals.home, away: item.goals.away } },
-        status: isFinished ? 'FINISHED' : 'SCHEDULED',
+        id: Number(e.id),
+        matchday: Number(e.week?.number) || r,
+        homeTeam: { name: home.team?.displayName || 'Casa', shortName: home.team?.shortDisplayName || home.team?.displayName },
+        awayTeam: { name: away.team?.displayName || 'Trasferta', shortName: away.team?.shortDisplayName || away.team?.displayName },
+        utcDate: e.date,
+        score: {
+          fullTime: {
+            home: state === 'pre' ? null : Number(home.score ?? 0),
+            away: state === 'pre' ? null : Number(away.score ?? 0)
+          }
+        },
+        status: state === 'post' ? 'FINISHED' : 'SCHEDULED',
         scorerNames
       };
-    }));
+    });
 
     res.status(200).json({ matches });
   } catch (err) {

@@ -26,6 +26,10 @@ export default function AdminTab({
           <button disabled={loading} onClick={() => syncSerieAMatches(matchday)}
             className="flex-1 py-2 px-4 rounded-xl bg-emerald-500 text-slate-950 font-bold flex items-center justify-center gap-2">
             <RefreshCw className="w-4 h-4" /> Scarica Partite
+                    <button disabled={loading} onClick={() => syncSerieAMatches('all')}
+          className="w-full py-2 px-4 rounded-xl bg-sky-500 text-slate-950 font-bold">
+          Scarica Intero Campionato (38 Giornate)
+        </button>
           </button>
         </div>
       </div>

@@ -242,7 +242,7 @@ async function calculateAllPoints() {
               }}
               className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-emerald-400 font-bold"
             >
-              {[...new Set(allMatches.map(m => m.matchday))].sort((a, b) => b - a).map(md => (
+              {Array.from({ length: 38 }, (_, i) => i + 1).map(md => (
                 <option key={md} value={md}>Giornata {md}</option>
               ))}
             </select>

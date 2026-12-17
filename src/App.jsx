@@ -52,7 +52,8 @@ export default function App() {
       setMatches(currentMatches);
       setMatchday(currentMd);
     }
-
+    const { data: pData } = await supabase.from('players').select('*').order('name');
+    if (pData) setPlayers(pData);
     const { data: lData } = await supabase.from('profiles').select('*').order('total_points', { ascending: false });
     if (lData) setLeaderboard(lData);
     if (uid) {

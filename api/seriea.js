@@ -11,8 +11,6 @@ export default async function handler(req, res) {
 
   const u = new URL('https://site.api.' + 'espn.com');
   u.pathname = '/apis/site/v2/sports/soccer/ita.1/scoreboard';
-  u.search = new URLSearchParams({ dates: `${fmt(from)}-${fmt(to)}` }).toString();
-
   try {
     const response = await fetch(u.toString());
     const data = await response.json();

@@ -17,6 +17,7 @@ export default function App() {
   const [username, setUsername] = useState('');
   const [authError, setAuthError] = useState('');
   const [matches, setMatches] = useState([]);
+  const [allMatches, setAllMatches] = useState([]);
   const [players, setPlayers] = useState([]);
   const [predictions, setPredictions] = useState({});
   const [leaderboard, setLeaderboard] = useState([]);
@@ -49,6 +50,7 @@ export default function App() {
         await syncSerieAMatches(currentMd + 1);
         return;
       }
+      setAllMatches(mData);
       setMatches(currentMatches);
       setMatchday(currentMd);
     }
@@ -229,7 +231,23 @@ async function calculateAllPoints() {
 
       {tab === 'schedina' && (
         <div className="p-4 max-w-lg mx-auto space-y-4">
-          <h2 className="font-bold">Giornata {matchday}</h2>
+                  <div className="flex items-center justify-between">
+            <h2 className="font-bold text-lg">Giornata {matchday}</h2>
+            <select
+              value={matchday}
+              onChange={e => {
+                const md = Number(e.target.value);
+                setMatchday(md);
+                setMatches(allMatches.filter(m => m.matchday === md));
+              }}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-emerald-400 font-bold"
+            >
+              {[...new Set(allMatches.map(m => m.matchday))].sort((a, b) => b - a).map(md => (
+                <option key={md} value={md}>Giornata {md}</option>
+              ))}
+            </select>
+          </div>
+
           {matches.map(m => (
             <MatchCard key={m.id} m={m} pred={predictions[m.id] || { type: '1X2', value: '' }} players={players}
               onChangeType={(id, t) => setPredictions({ ...predictions, [id]: { type: t, value: '' } })}

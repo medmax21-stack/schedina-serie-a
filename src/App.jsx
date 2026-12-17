@@ -100,9 +100,10 @@ export default function App() {
     if (!file) return;
     setLoading(true);
     const text = await file.text();
-    const lines = text.split('\n').slice(1);
+        const lines = text.split(/\r?\n/).slice(1);
     const parsed = [];
-        for (const line of lines) {
+    for (const line of lines) {
+      if (!line.trim()) continue;
       const cols = line.split(/[;,]/).map(c => c.replace(/"/g, '').trim());
       let name = '', team = '', role = '';
       if (['P', 'D', 'C', 'A'].includes(cols[5])) {
@@ -114,9 +115,17 @@ export default function App() {
       }
       if (name && team && ['P', 'D', 'C', 'A'].includes(role)) parsed.push({ name, team, role });
     }
-  }
+    if (parsed.length > 0) {
+      await supabase.from('players').delete().neq('id', 0);
+      const { error } = await supabase.from('players').insert(parsed);
+      if (error) {
+        setMsg('Errore DB: ' + error.message);
+      } else {
+        await fetchAllData();
+        setMsg(`Caricati ${parsed.length} calciatori!`);
+      }
+    } else setMsg('Formato CSV non valido');
 
-  async function toggleScorer(match, playerId) {
     const current = match.scorers || [];
     const pid = String(playerId);
     const updated = current.includes(pid) ? current.filter(x => x !== pid) : [...current, pid];

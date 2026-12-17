@@ -42,14 +42,7 @@ export default function App() {
     if (mData && mData.length > 0) {
       const currentMd = Math.max(...mData.map(m => m.matchday));
       const currentMatches = mData.filter(m => m.matchday === currentMd);
-      const lastKickoff = Math.max(...currentMatches.map(m => new Date(m.kickoff).getTime()));
-      const fourHoursMs = 4 * 60 * 60 * 1000;
-
-      if (Date.now() > lastKickoff + fourHoursMs && currentMd < 38) {
-        await syncSerieAMatches(currentMd);
-        await syncSerieAMatches(currentMd + 1);
-        return;
-      }
+         
       setAllMatches(mData);
       setMatches(currentMatches);
       setMatchday(currentMd);

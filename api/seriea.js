@@ -1,17 +1,28 @@
 export default async function handler(req, res) {
-  const token = process.env.FOOTBALL_DATA_TOKEN || '4efebef74e0e456db99bcb0b271b5546';
   const { matchday } = req.query;
-  const domain = ['https://api', 'football-data', 'org'].join('.');
-  const path = '/v4/competitions/SA/matches';
-  const url = matchday ? `${domain}${path}?matchday=${matchday}` : `${domain}${path}`;
+  const r = matchday || 16;
+  const url = 'https://thesportsdb.com' + r + '&s=2026-2027';
 
   try {
-    const response = await fetch(url, {
-      headers: { 'X-Auth-Token': token }
-    });
+    const response = await fetch(url);
     const data = await response.json();
-    res.status(200).json(data);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    const events = data.events || [];
+    const matches = events.map(e => ({
+      id: Number(e.idEvent),
+      matchday: Number(e.intRound),
+      homeTeam: { name: e.strHomeTeam, shortName: e.strHomeTeam },
+      awayTeam: { name: e.strAwayTeam, shortName: e.strAwayTeam },
+      utcDate: e.strTimestamp || (e.dateEvent + 'T15:00:00Z'),
+      score: {
+        fullTime: {
+          home: e.intHomeScore !== null ? Number(e.intHomeScore) : null,
+          away: e.intAwayScore !== null ? Number(e.intAwayScore) : null
+        }
+      },
+      status: e.strStatus === 'Match Finished' ? 'FINISHED' : 'SCHEDULED'
+    }));
+    res.status(200).json({ matches });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 }

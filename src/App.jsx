@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Trophy, Calendar, Shield, LogOut, CheckCircle2, Lock } from 'lucide-react';
+import { Trophy, Calendar, Shield, LogOut } from 'lucide-react';
 import AdminTab from './AdminTab.jsx';
+import MatchCard from './MatchCard.jsx';
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
-
+const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 const ROLE_POINTS = { P: 6, D: 4, C: 3, A: 2 };
 
 export default function App() {
@@ -28,32 +25,26 @@ export default function App() {
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) loadUserData(session.user.id);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      if (s) loadUserData(s.user.id);
-    });
+    supabase.auth.getSession().then(({ data: { session } }) => { setSession(session); if (session) loadUserData(session.user.id); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (s) loadUserData(s.user.id); });
     return () => subscription.unsubscribe();
   }, []);
 
-  async function loadUserData(userId) {
-    const { data: prof } = await supabase.from('profiles').select('*').eq('id', userId).single();
+  async function loadUserData(uid) {
+    const { data: prof } = await supabase.from('profiles').select('*').eq('id', uid).single();
     setProfile(prof);
-    fetchAllData(userId);
+    fetchAllData(uid);
   }
 
-  async function fetchAllData(userId = session?.user?.id) {
+  async function fetchAllData(uid = session?.user?.id) {
     const { data: mData } = await supabase.from('matches').select('*').order('kickoff', { ascending: true });
     if (mData && mData.length > 0) { setMatches(mData); setMatchday(mData[0].matchday); }
     const { data: pData } = await supabase.from('players').select('*').order('name');
     if (pData) setPlayers(pData);
     const { data: lData } = await supabase.from('profiles').select('*').order('total_points', { ascending: false });
     if (lData) setLeaderboard(lData);
-    if (userId) {
-      const { data: predData } = await supabase.from('predictions').select('*').eq('user_id', userId);
+    if (uid) {
+      const { data: predData } = await supabase.from('predictions').select('*').eq('user_id', uid);
       if (predData) {
         const map = {};
         predData.forEach(p => { map[p.match_id] = { type: p.pred_type, value: p.pred_value, points: p.points_earned }; });
@@ -169,9 +160,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950">
         <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6">
-          <div className="flex items-center justify-center gap-2 text-emerald-400 mb-6">
-            <Trophy className="w-8 h-8" /><h1 className="text-2xl font-bold text-white">TotoAmici</h1>
-          </div>
+          <h1 className="text-2xl font-bold text-center text-emerald-400 mb-6">TotoAmici Serie A</h1>
           <form onSubmit={handleAuth} className="space-y-4">
             {isRegister && <input type="text" placeholder="Soprannome" required value={username} onChange={e => setUsername(e.target.value)} className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />}
             <input type="email" placeholder="Email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
@@ -197,6 +186,13 @@ export default function App() {
       {tab === 'schedina' && (
         <div className="p-4 max-w-lg mx-auto space-y-4">
           <h2 className="font-bold">Giornata {matchday}</h2>
-          {matches.map(m => {
-            const isLocked = new Date(m.kickoff) <= new Date() || m.status !== 'SCHEDULED';
-            const pred = predictions[m.id] || { type: '1X2', value: '' };
+          {matches.map(m => (
+            <MatchCard key={m.id} m={m} pred={predictions[m.id] || { type: '1X2', value: '' }} players={players}
+              onChangeType={(id, t) => setPredictions({ ...predictions, [id]: { type: t, value: '' } })}
+              onSave={savePrediction} />
+          ))}
+        </div>
+      )}
+
+      {tab === 'classifica' && (
+        <div className="p-4 max-w-lg mx-auto space-y-3">

@@ -89,24 +89,43 @@ export default function App() {
     await supabase.from('predictions').upsert({ user_id: session.user.id, match_id: matchId, pred_type: type, pred_value: String(value) }, { onConflict: 'user_id,match_id' });
   }
 
-  async function syncSerieAMatches(targetMatchday) {
+    async function syncSerieAMatches(targetMatchday) {
     setLoading(true);
     try {
       const res = await fetch(`/api/seriea?matchday=${targetMatchday}`);
       const data = await res.json();
       if (data.matches) {
-        const formatted = data.matches.map(m => ({
-          id: m.id, matchday: m.matchday, home_team: m.homeTeam.shortName || m.homeTeam.name,
-          away_team: m.awayTeam.shortName || m.awayTeam.name, kickoff: m.utcDate,
-          home_score: m.score.fullTime.home, away_score: m.score.fullTime.away, status: m.status
-        }));
+        const formatted = data.matches.map(m => {
+          const autoIds = [];
+          (m.scorerNames || []).forEach(sc => {
+            const parts = sc.name.toLowerCase().split(' ');
+            const last = parts[parts.length - 1];
+            const tClean = sc.team.toLowerCase().replace(/^ac |^as |^fc |^us |^ssc |^ss |^uc | fc$| calcio$/g, '').trim();
+            const found = players.find(p => {
+              const pName = p.name.toLowerCase();
+              const pTeam = p.team.toLowerCase();
+              const teamOk = tClean.includes(pTeam) || pTeam.includes(tClean.slice(0, 4));
+              return teamOk && (pName.includes(last) || last.includes(pName.split(' ')[0]));
+            });
+            if (found && !autoIds.includes(String(found.id))) autoIds.push(String(found.id));
+          });
+
+          const row = {
+            id: m.id, matchday: m.matchday, home_team: m.homeTeam.shortName || m.homeTeam.name,
+            away_team: m.awayTeam.shortName || m.awayTeam.name, kickoff: m.utcDate,
+            home_score: m.score.fullTime.home, away_score: m.score.fullTime.away, status: m.status
+          };
+          if (autoIds.length > 0) row.scorers = autoIds;
+          return row;
+        });
         await supabase.from('matches').upsert(formatted);
-        await fetchAllData();
-        setMsg(`Giornata ${targetMatchday} aggiornata!`);
+        await calculateAllPoints();
+        setMsg(`Giornata ${targetMatchday}, marcatori e classifica aggiornati!`);
       }
     } catch { setMsg('Errore API'); }
     setLoading(false);
   }
+
 
   async function handleCSVUpload(e) {
     const file = e.target.files[0];

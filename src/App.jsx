@@ -87,7 +87,8 @@ export default function App() {
     async function syncSerieAMatches(targetMatchday) {
     setLoading(true);
     try {
-      const res = await fetch(`/api/seriea?matchday=${targetMatchday}`);
+      const query = targetMatchday === 'all' ? 'all=1' : `matchday=${targetMatchday}`;
+const res = await fetch(`/api/seriea?${query}`);
       const data = await res.json();
       if (data.matches) {
         const formatted = data.matches.map(m => {

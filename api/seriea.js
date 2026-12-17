@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   u.pathname = '/fixtures';
   u.search = new URLSearchParams({
     league: '135',
-    season: '2026',
+    season: '2024',
     round: `Regular Season - ${r}`
   }).toString();
 

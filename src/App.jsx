@@ -37,10 +37,22 @@ export default function App() {
   }
 
   async function fetchAllData(uid = session?.user?.id) {
-    const { data: mData } = await supabase.from('matches').select('*').order('kickoff', { ascending: true });
-    if (mData && mData.length > 0) { setMatches(mData); setMatchday(mData[0].matchday); }
-    const { data: pData } = await supabase.from('players').select('*').order('name');
-    if (pData) setPlayers(pData);
+        const { data: mData } = await supabase.from('matches').select('*').order('kickoff', { ascending: true });
+    if (mData && mData.length > 0) {
+      const currentMd = Math.max(...mData.map(m => m.matchday));
+      const currentMatches = mData.filter(m => m.matchday === currentMd);
+      const lastKickoff = Math.max(...currentMatches.map(m => new Date(m.kickoff).getTime()));
+      const fourHoursMs = 4 * 60 * 60 * 1000;
+
+      if (Date.now() > lastKickoff + fourHoursMs && currentMd < 38) {
+        await syncSerieAMatches(currentMd);
+        await syncSerieAMatches(currentMd + 1);
+        return;
+      }
+      setMatches(currentMatches);
+      setMatchday(currentMd);
+    }
+
     const { data: lData } = await supabase.from('profiles').select('*').order('total_points', { ascending: false });
     if (lData) setLeaderboard(lData);
     if (uid) {

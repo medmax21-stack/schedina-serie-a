@@ -194,5 +194,38 @@ export default function App() {
         </div>
       )}
 
-      {tab === 'classifica' && (
+            {tab === 'classifica' && (
         <div className="p-4 max-w-lg mx-auto space-y-3">
+          <h2 className="text-lg font-bold">Classifica</h2>
+          {leaderboard.map((u, idx) => (
+            <div key={u.id} className="flex justify-between bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+              <span className="font-bold">{idx + 1}. {u.username}</span>
+              <span className="text-emerald-400 font-bold">{u.total_points} pt</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'admin' && profile?.is_admin && (
+        <AdminTab
+          matchday={matchday}
+          setMatchday={setMatchday}
+          syncSerieAMatches={syncSerieAMatches}
+          loading={loading}
+          players={players}
+          handleCSVUpload={handleCSVUpload}
+          matches={matches}
+          toggleScorer={toggleScorer}
+          calculateAllPoints={calculateAllPoints}
+        />
+      )}
+
+      <div className="fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 flex justify-around py-2.5">
+        <button onClick={() => setTab('schedina')} className="text-xs font-bold text-emerald-400">Schedina</button>
+        <button onClick={() => setTab('classifica')} className="text-xs font-bold text-slate-300">Classifica</button>
+        {profile?.is_admin && <button onClick={() => setTab('admin')} className="text-xs font-bold text-amber-400">Admin</button>}
+      </div>
+    </div>
+  );
+}
+

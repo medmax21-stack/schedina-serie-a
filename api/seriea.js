@@ -1,7 +1,10 @@
 export default async function handler(req, res) {
   const { matchday } = req.query;
   const r = matchday || 16;
-  const url = 'https://thesportsdb.com' + r + '&s=2026-2027';
+    const u = new URL('https://www.' + 'thesportsdb.com');
+  u.pathname = '/api/v1/json/3/eventsround.php';
+  u.search = new URLSearchParams({ id: '4332', r: String(r), s: '2026-2027' }).toString();
+  const url = u.toString();
 
   try {
     const response = await fetch(url);

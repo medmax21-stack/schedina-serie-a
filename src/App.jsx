@@ -124,7 +124,11 @@ export default function App() {
         await fetchAllData();
         setMsg(`Caricati ${parsed.length} calciatori!`);
       }
-    } else setMsg('Formato CSV non valido');
+       } else setMsg('Formato CSV non valido');
+    setLoading(false);
+  }
+
+  async function toggleScorer(match, playerId) {
 
     const current = match.scorers || [];
     const pid = String(playerId);

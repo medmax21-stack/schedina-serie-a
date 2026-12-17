@@ -137,13 +137,7 @@ export default function App() {
     fetchAllData();
   }
 
-    async function toggleScorer(match, playerId) {
-    const current = match.scorers || [];
-    const pid = String(playerId);
-    const updated = current.includes(pid) ? current.filter(x => x !== pid) : [...current, pid];
-    await supabase.from('matches').update({ scorers: updated }).eq('id', match.id);
-    fetchAllData();
-  }
+    
 async function calculateAllPoints() {
     setLoading(true);
     const { data: allMatches } = await supabase.from('matches').select('*');

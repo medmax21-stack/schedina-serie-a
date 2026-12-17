@@ -102,20 +102,18 @@ export default function App() {
     const text = await file.text();
     const lines = text.split('\n').slice(1);
     const parsed = [];
-    for (const line of lines) {
+        for (const line of lines) {
       const cols = line.split(/[;,]/).map(c => c.replace(/"/g, '').trim());
       let name = '', team = '', role = '';
-      if (['P', 'D', 'C', 'A'].includes(cols[1])) { role = cols[1]; name = cols[3]; team = cols[4]; }
-      else if (['P', 'D', 'C', 'A'].includes(cols[2])) { name = cols[0]; team = cols[1]; role = cols[2]; }
+      if (['P', 'D', 'C', 'A'].includes(cols[5])) {
+        name = cols[1]; team = cols[3]; role = cols[5];
+      } else if (['P', 'D', 'C', 'A'].includes(cols[1])) {
+        role = cols[1]; name = cols[3]; team = cols[4];
+      } else if (['P', 'D', 'C', 'A'].includes(cols[2])) {
+        name = cols[0]; team = cols[1]; role = cols[2];
+      }
       if (name && team && ['P', 'D', 'C', 'A'].includes(role)) parsed.push({ name, team, role });
     }
-    if (parsed.length > 0) {
-      await supabase.from('players').delete().neq('id', 0);
-      await supabase.from('players').insert(parsed);
-      await fetchAllData();
-      setMsg(`Caricati ${parsed.length} calciatori!`);
-    } else setMsg('Formato CSV non valido');
-    setLoading(false);
   }
 
   async function toggleScorer(match, playerId) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Trophy, Calendar, Shield, LogOut, RefreshCw, Upload, CheckCircle2, Lock } from 'lucide-react';
+import { Trophy, Calendar, Shield, LogOut, CheckCircle2, Lock } from 'lucide-react';
+import AdminTab from './AdminTab.jsx';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -8,24 +9,16 @@ const supabase = createClient(
 );
 
 const ROLE_POINTS = { P: 6, D: 4, C: 3, A: 2 };
-const ROLE_COLORS = {
-  P: 'bg-amber-500/20 text-amber-400 border-amber-500/40',
-  D: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40',
-  C: 'bg-sky-500/20 text-sky-400 border-sky-500/40',
-  A: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
-};
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState('schedina');
-
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [authError, setAuthError] = useState('');
-
   const [matches, setMatches] = useState([]);
   const [players, setPlayers] = useState([]);
   const [predictions, setPredictions] = useState({});
@@ -39,9 +32,9 @@ export default function App() {
       setSession(session);
       if (session) loadUserData(session.user.id);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) loadUserData(session.user.id);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      if (s) loadUserData(s.user.id);
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -54,16 +47,11 @@ export default function App() {
 
   async function fetchAllData(userId = session?.user?.id) {
     const { data: mData } = await supabase.from('matches').select('*').order('kickoff', { ascending: true });
-    if (mData && mData.length > 0) {
-      setMatches(mData);
-      setMatchday(mData[0].matchday);
-    }
+    if (mData && mData.length > 0) { setMatches(mData); setMatchday(mData[0].matchday); }
     const { data: pData } = await supabase.from('players').select('*').order('name');
     if (pData) setPlayers(pData);
-
     const { data: lData } = await supabase.from('profiles').select('*').order('total_points', { ascending: false });
     if (lData) setLeaderboard(lData);
-
     if (userId) {
       const { data: predData } = await supabase.from('predictions').select('*').eq('user_id', userId);
       if (predData) {
@@ -82,11 +70,7 @@ export default function App() {
       if (error) return setAuthError(error.message);
       if (data.user) {
         const { count } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
-        await supabase.from('profiles').insert({
-          id: data.user.id,
-          username: username || email.split('@')[0],
-          is_admin: count === 0
-        });
+        await supabase.from('profiles').insert({ id: data.user.id, username: username || email.split('@')[0], is_admin: count === 0 });
         loadUserData(data.user.id);
       }
     } else {
@@ -97,40 +81,26 @@ export default function App() {
 
   async function savePrediction(matchId, type, value) {
     if (!value) return;
-    const newPreds = { ...predictions, [matchId]: { type, value } };
-    setPredictions(newPreds);
-    await supabase.from('predictions').upsert({
-      user_id: session.user.id,
-      match_id: matchId,
-      pred_type: type,
-      pred_value: String(value)
-    }, { onConflict: 'user_id,match_id' });
+    setPredictions({ ...predictions, [matchId]: { type, value } });
+    await supabase.from('predictions').upsert({ user_id: session.user.id, match_id: matchId, pred_type: type, pred_value: String(value) }, { onConflict: 'user_id,match_id' });
   }
 
   async function syncSerieAMatches(targetMatchday) {
     setLoading(true);
-    setMsg('Scaricamento partite Serie A...');
     try {
       const res = await fetch(`/api/seriea?matchday=${targetMatchday}`);
       const data = await res.json();
       if (data.matches) {
         const formatted = data.matches.map(m => ({
-          id: m.id,
-          matchday: m.matchday,
-          home_team: m.homeTeam.shortName || m.homeTeam.name,
-          away_team: m.awayTeam.shortName || m.awayTeam.name,
-          kickoff: m.utcDate,
-          home_score: m.score.fullTime.home,
-          away_score: m.score.fullTime.away,
-          status: m.status
+          id: m.id, matchday: m.matchday, home_team: m.homeTeam.shortName || m.homeTeam.name,
+          away_team: m.awayTeam.shortName || m.awayTeam.name, kickoff: m.utcDate,
+          home_score: m.score.fullTime.home, away_score: m.score.fullTime.away, status: m.status
         }));
         await supabase.from('matches').upsert(formatted);
         await fetchAllData();
         setMsg(`Giornata ${targetMatchday} aggiornata!`);
       }
-    } catch (err) {
-      setMsg('Errore sincronizzazione API');
-    }
+    } catch { setMsg('Errore API'); }
     setLoading(false);
   }
 
@@ -144,23 +114,16 @@ export default function App() {
     for (const line of lines) {
       const cols = line.split(/[;,]/).map(c => c.replace(/"/g, '').trim());
       let name = '', team = '', role = '';
-      if (['P', 'D', 'C', 'A'].includes(cols[1])) {
-        role = cols[1]; name = cols[3]; team = cols[4];
-      } else if (['P', 'D', 'C', 'A'].includes(cols[2])) {
-        name = cols[0]; team = cols[1]; role = cols[2];
-      }
-      if (name && team && ['P', 'D', 'C', 'A'].includes(role)) {
-        parsed.push({ name, team, role });
-      }
+      if (['P', 'D', 'C', 'A'].includes(cols[1])) { role = cols[1]; name = cols[3]; team = cols[4]; }
+      else if (['P', 'D', 'C', 'A'].includes(cols[2])) { name = cols[0]; team = cols[1]; role = cols[2]; }
+      if (name && team && ['P', 'D', 'C', 'A'].includes(role)) parsed.push({ name, team, role });
     }
     if (parsed.length > 0) {
       await supabase.from('players').delete().neq('id', 0);
       await supabase.from('players').insert(parsed);
       await fetchAllData();
       setMsg(`Caricati ${parsed.length} calciatori!`);
-    } else {
-      setMsg('Formato CSV non riconosciuto. Usa colonne: Nome;Squadra;Ruolo (P/D/C/A)');
-    }
+    } else setMsg('Formato CSV non valido');
     setLoading(false);
   }
 
@@ -178,64 +141,45 @@ export default function App() {
     const { data: allPreds } = await supabase.from('predictions').select('*');
     const { data: allPlayers } = await supabase.from('players').select('*');
     const playerMap = Object.fromEntries((allPlayers || []).map(p => [String(p.id), p]));
-
     const userTotals = {};
     for (const pred of (allPreds || [])) {
       const m = allMatches.find(x => x.id === pred.match_id);
       let pts = 0;
       if (m && m.status === 'FINISHED' && m.home_score !== null) {
         if (pred.pred_type === '1X2') {
-          const realSign = m.home_score > m.away_score ? '1' : m.home_score < m.away_score ? '2' : 'X';
-          if (pred.pred_value === realSign) pts = 1;
-        } else if (pred.pred_type === 'EXACT') {
-          if (pred.pred_value === `${m.home_score}-${m.away_score}`) pts = 4;
-        } else if (pred.pred_type === 'SCORER') {
-          if ((m.scorers || []).includes(pred.pred_value)) {
-            const pl = playerMap[pred.pred_value];
-            pts = pl ? ROLE_POINTS[pl.role] : 2;
-          }
+          const sign = m.home_score > m.away_score ? '1' : m.home_score < m.away_score ? '2' : 'X';
+          if (pred.pred_value === sign) pts = 1;
+        } else if (pred.pred_type === 'EXACT' && pred.pred_value === `${m.home_score}-${m.away_score}`) pts = 4;
+        else if (pred.pred_type === 'SCORER' && (m.scorers || []).includes(pred.pred_value)) {
+          pts = playerMap[pred.pred_value] ? ROLE_POINTS[playerMap[pred.pred_value].role] : 2;
         }
       }
       await supabase.from('predictions').update({ points_earned: pts }).eq('id', pred.id);
       userTotals[pred.user_id] = (userTotals[pred.user_id] || 0) + pts;
     }
-
     for (const [uid, tot] of Object.entries(userTotals)) {
       await supabase.from('profiles').update({ total_points: tot }).eq('id', uid);
     }
     await fetchAllData();
-    setMsg('Punti e Classifica aggiornati!');
+    setMsg('Classifica aggiornata!');
     setLoading(false);
   }
 
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950">
-        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6">
           <div className="flex items-center justify-center gap-2 text-emerald-400 mb-6">
-            <Trophy className="w-8 h-8" />
-            <h1 className="text-2xl font-bold text-white">TotoAmici Serie A</h1>
+            <Trophy className="w-8 h-8" /><h1 className="text-2xl font-bold text-white">TotoAmici</h1>
           </div>
           <form onSubmit={handleAuth} className="space-y-4">
-            {isRegister && (
-              <input type="text" placeholder="Nome / Soprannome" required value={username}
-                onChange={e => setUsername(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
-            )}
-            <input type="email" placeholder="Email" required value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
-            <input type="password" placeholder="Password (min. 6 caratteri)" required value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+            {isRegister && <input type="text" placeholder="Soprannome" required value={username} onChange={e => setUsername(e.target.value)} className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />}
+            <input type="email" placeholder="Email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+            <input type="password" placeholder="Password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white" />
             {authError && <p className="text-rose-400 text-sm">{authError}</p>}
-            <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold">
-              {isRegister ? 'Registrati e Gioca' : 'Entra'}
-            </button>
+            <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold">{isRegister ? 'Registrati' : 'Entra'}</button>
           </form>
-          <button onClick={() => setIsRegister(!isRegister)} className="w-full mt-4 text-sm text-slate-400 hover:text-white">
-            {isRegister ? 'Hai già un account? Accedi' : 'Prima volta? Crea un account'}
-          </button>
+          <button onClick={() => setIsRegister(!isRegister)} className="w-full mt-4 text-sm text-slate-400">{isRegister ? 'Hai già un account? Accedi' : 'Crea un account'}</button>
         </div>
       </div>
     );
@@ -243,3 +187,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-24">
+      <div className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 px-4 py-3 flex justify-between items-center">
+        <div><h1 className="font-bold text-emerald-400">TotoAmici</h1><p className="text-xs text-slate-400">{profile?.username} • {profile?.total_points || 0} pt</p></div>
+        <button onClick={() => supabase.auth.signOut()} className="p-2 text-slate-400"><LogOut className="w-5 h-5" /></button>
+      </div>
+
+      {msg && <div className="m-4 p-3 rounded-xl bg-emerald-500/20 text-emerald-300 text-sm flex justify-between"><span>{msg}</span><button onClick={() => setMsg('')}>✕</button></div>}
+
+      {tab === 'schedina' && (
+        <div className="p-4 max-w-lg mx-auto space-y-4">
+          <h2 className="font-bold">Giornata {matchday}</h2>
+          {matches.map(m => {
+            const isLocked = new Date(m.kickoff) <= new Date() || m.status !== 'SCHEDULED';
+            const pred = predictions[m.id] || { type: '1X2', value: '' };

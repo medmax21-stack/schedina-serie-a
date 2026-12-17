@@ -3,14 +3,13 @@ export default async function handler(req, res) {
   const r = Number(matchday) || 16;
   const u = new URL('https://site.api.' + 'espn.com');
   u.pathname = '/apis/site/v2/sports/soccer/ita.1/scoreboard';
-  u.search = new URLSearchParams({ limit: '100', dates: '20260801-20270630' }).toString();
+  u.search = new URLSearchParams({ limit: '400', dates: '20260801-20270630' }).toString();
 
   try {
     const response = await fetch(u.toString());
     const data = await response.json();
-    const events = data.events || [];
-    const filtered = events.filter(e => Number(e.week?.number) === r);
-    const list = filtered.length > 0 ? filtered : events.slice(0, 10);
+    const events = (data.events || []).sort((a, b) => new Date(a.date) - new Date(b.date));
+    const list = events.slice((r - 1) * 10, r * 10);
 
     const matches = list.map(e => {
       const comp = e.competitions?.[0] || {};
@@ -26,7 +25,7 @@ export default async function handler(req, res) {
 
       return {
         id: Number(e.id),
-        matchday: Number(e.week?.number) || r,
+        matchday: r,
         homeTeam: { name: home.team?.displayName || 'Casa', shortName: home.team?.shortDisplayName || home.team?.displayName },
         awayTeam: { name: away.team?.displayName || 'Trasferta', shortName: away.team?.shortDisplayName || away.team?.displayName },
         utcDate: e.date,
